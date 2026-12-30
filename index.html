@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<meta charset="utf-8">
 <title>My Room</title>
 <meta name="claude:search" content="An empty 3D room you can look around in. Drag to turn the view and scroll or pinch to zoom. Plain walls and a wooden floor, ready for items to be added, like a simple room designer.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -528,8 +528,14 @@ function makePDF(only){
 const savePDF=async only=>{
   try{
     const dl=window.claude?await window.claude.use('downloads'):null;
-    if(!dl){info.textContent='Downloading is not available in this view.';return}
-    await dl.save({filename:only==null?'room-drawings.pdf':items[only][0].toLowerCase().replace(/ /g,'-')+'.pdf',data:makePDF(only)});
+    const filename=only==null?'room-drawings.pdf':items[only][0].toLowerCase().replace(/ /g,'-')+'.pdf';
+    if(!dl){
+      // Ordinary browser download, for when the page is opened as a file
+      const a=document.createElement('a');a.href=URL.createObjectURL(makePDF(only));a.download=filename;
+      document.body.appendChild(a);a.click();a.remove();
+      info.textContent='If no PDF was saved, open the downloaded my-room.html file in Chrome or Edge and press the button there.';return;
+    }
+    await dl.save({filename,data:makePDF(only)});
   }catch(e){info.textContent='The PDF was not saved. Press Download PDF to try again.'}
 };
 // Menus: general options top left, products top right
@@ -557,5 +563,3 @@ items.forEach(([name,b],i)=>{
 addEventListener('resize',resize);
 resize();
 </script>
-
-</body></html>
