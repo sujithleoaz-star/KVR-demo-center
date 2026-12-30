@@ -1,0 +1,266 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>My Room</title>
+<meta name="claude:search" content="An empty 3D room you can look around in. Drag to turn the view and scroll or pinch to zoom. Plain walls and a wooden floor, ready for items to be added, like a simple room designer.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#dfe3e6;--ink:#1f2a33;color-scheme:light;box-sizing:border-box;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1c242c;--ink:#e6ebef;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#1c242c;--ink:#e6ebef;color-scheme:dark}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px system-ui,sans-serif;overflow:hidden}
+canvas{display:block;touch-action:none;cursor:grab}
+p{position:fixed;left:0;right:0;bottom:env(safe-area-inset-bottom,0px);margin:0;padding:12px;text-align:center;pointer-events:none}
+</style>
+<style>nav{position:fixed;top:env(safe-area-inset-top,0px);left:0;right:0;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:10px}button{font:inherit;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer}</style>
+<p id="hint">Inside 5803 × 4575 mm, height 3000 mm. Drag to look around, scroll or pinch to zoom.</p>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(50,1,.1,100);
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+document.body.appendChild(renderer.domElement);
+
+// Units are metres. Inner size 5.803 x 4.575, height 3 (assumed); floor at y=0
+const room=new THREE.Group();scene.add(room);
+function plane(w,h,color,x,y,z,rx,ry){
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshLambertMaterial({color}));
+  m.position.set(x,y,z);m.rotation.set(rx,ry,0);room.add(m);return m;
+}
+const H=Math.PI/2;
+const W=5.803,D=4.575,T=3,X=W/2,Z=D/2,P=W/12;
+for(let i=0;i<12;i++) plane(P-.008,D,[0xb98a5e,0xc29367,0xae8056][i%3],-X+P*(i+.5),0,0,-H,0);
+plane(W,D,0x6e4f35,0,-.005,0,-H,0);
+plane(W,T,0xd9e0e3,0,T/2,-Z,0,0);
+plane(D,T,0xc7d1d6,-X,T/2,0,0,H);
+plane(D,T,0xc7d1d6,X,T/2,0,0,-H);
+plane(W,D,0xf4f4f1,0,T,0,H,0);
+// Front wall from the left: 1855 wall, 1468 entrance (2.1 high), 2480 wall
+plane(1.855,T,0xd9e0e3,-X+1.855/2,T/2,Z,0,Math.PI);
+plane(2.48,T,0xd9e0e3,X-1.24,T/2,Z,0,Math.PI);
+plane(1.468,T-2.1,0xd9e0e3,-X+1.855+.734,(T+2.1)/2,Z,0,Math.PI);
+// Low wall outline, outside the inner size, so the plan stays visible
+function base(w,d,x,z){
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,.12,d),new THREE.MeshLambertMaterial({color:0x4a5660}));
+  m.position.set(x,.05,z);room.add(m);
+}
+base(W+.2,.1,0,-Z-.05);
+base(.1,D,-X-.05,0);
+base(.1,D,X+.05,0);
+base(1.955,.1,-X-.1+1.955/2,Z+.05);
+base(2.58,.1,X+.1-1.29,Z+.05);
+
+scene.add(new THREE.AmbientLight(0xffffff,.72));
+const light=new THREE.PointLight(0xfff4e5,.4);light.position.set(1,3.4,1);scene.add(light);
+
+// Orbit: walls facing away are not drawn, so you can see in from outside
+let yaw=.25,pitch=.75,dist=10,pinch=0,tx=0,tz=0;
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+function draw(){
+  camera.position.set(Math.sin(yaw)*Math.cos(pitch)*dist,1+Math.sin(pitch)*dist,Math.cos(yaw)*Math.cos(pitch)*dist);
+  camera.lookAt(0,1,0);
+  camera.position.x+=tx;camera.position.z+=tz;camera.lookAt(tx,1,tz);
+  renderer.render(scene,camera);
+}
+function resize(){
+  const w=document.body.clientWidth,h=document.body.clientHeight;
+  renderer.setSize(w,h);camera.aspect=w/h;
+  camera.fov=w<h?2*Math.atan(Math.tan(25*Math.PI/180)/camera.aspect*.9)*180/Math.PI:50;
+  camera.updateProjectionMatrix();draw();
+}
+const el=renderer.domElement,pts=new Map();
+el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);pts.set(e.pointerId,e)};
+el.onpointerup=el.onpointercancel=e=>{pts.delete(e.pointerId);pinch=0};
+el.onpointermove=e=>{
+  const old=pts.get(e.pointerId);if(!old)return;
+  pts.set(e.pointerId,e);
+  if(pts.size===1){
+    yaw-=(e.clientX-old.clientX)*.006;
+    pitch=clamp(pitch+(e.clientY-old.clientY)*.005,-.05,1.55);
+  }else{
+    const [a,b]=[...pts.values()],d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);
+    if(pinch)dist=clamp(dist*pinch/d,3,20);
+    pinch=d;
+  }
+  draw();
+};
+el.addEventListener('wheel',e=>{e.preventDefault();dist=clamp(dist+e.deltaY*.01,3,20);draw()},{passive:false});
+// AL 77 shutter: 1200 wide (plan), 2500 high, 100 from the left wall
+const SX=-X+.7;
+function tex(w,h,paint){
+  const c=document.createElement('canvas');c.width=w;c.height=h;paint(c.getContext('2d'));
+  const t=new THREE.CanvasTexture(c);t.anisotropy=8;return t;
+}
+function box(w,h,d,x,y,z,color){
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshLambertMaterial({color}));
+  m.position.set(x,y,z);room.add(m);return m;
+}
+function logo(g,x,y,s){g.font='bold '+s+'px Arial,sans-serif';g.textAlign='center';g.fillStyle='#15181b';g.fillText('AUTOZON',x,y)}
+const skin=tex(655,1366,g=>{
+  const bar=(y,h,c)=>{g.fillStyle=c;g.fillRect(0,y,655,h)};
+  bar(0,1366,'#e8e9e8');
+  for(let y=0;y<186;y+=31){bar(y+22,6,'#fbfbfb');bar(y+28,3,'#8d9192')}
+  for(let r=0;r<13;r++){const y=186+r*27;g.fillStyle='#101214';
+    for(let c=0;c<12;c++)g.fillRect(c*57-6,y+4,33,13);
+    bar(y+22,3,'#a4a8a9')}
+  for(let r=0;r<13;r++){const y=537+r*28;bar(y+8,19,'#bfc2c4');g.fillStyle='#6f7477';
+    for(let j=0;j<4;j++)for(let x=j%2*3;x<655;x+=6)g.fillRect(x,y+10+j*4,2,2);
+    bar(y+5,3,'#fafafa')}
+  for(let y=901;y<1321;y+=30){bar(y+4,12,'#fbfbfb');bar(y+24,4,'#a9adae')}
+  bar(1331,35,'#dcdedd');bar(1331,3,'#777b7d');logo(g,360,1357,22);
+  g.fillStyle='#111';g.fillRect(19,1338,44,20);
+});
+const curtain=new THREE.Mesh(new THREE.PlaneGeometry(1.08,1),new THREE.MeshLambertMaterial({map:skin,emissive:0x222222}));
+room.add(curtain);
+box(1.2,.247,.3,SX,2.377,-Z+.15,0xe4e3de);
+box(.052,2.253,.09,SX-.556,1.127,-Z+.195,0xeeeeec);
+box(.052,2.253,.09,SX+.556,1.127,-Z+.195,0xeeeeec);
+const badge=new THREE.Mesh(new THREE.PlaneGeometry(.16,.04),new THREE.MeshBasicMaterial({transparent:true,map:tex(256,64,g=>logo(g,128,46,44))}));
+badge.position.set(SX+.45,2.39,-Z+.302);room.add(badge);
+
+// GI shutter: 1200 wide, 2500 high, plain slats, 1393 from the left wall, box 400 deep (from plan)
+const GX=-X+1.993;
+const giSkin=tex(655,2253,g=>{
+  g.fillStyle='#aeb4b8';g.fillRect(0,0,655,2253);
+  for(let y=0;y<2200;y+=75){
+    g.fillStyle='#d5dadd';g.fillRect(0,y+8,655,22);
+    g.fillStyle='#8d9498';g.fillRect(0,y+55,655,16);
+    g.fillStyle='#596065';g.fillRect(0,y+71,655,4);
+  }
+  g.fillStyle='#dcdedd';g.fillRect(0,2200,655,53);
+  g.scale(1,1.69);logo(g,360,1325,22);
+});
+const giCurtain=new THREE.Mesh(new THREE.PlaneGeometry(1.08,1),new THREE.MeshLambertMaterial({map:giSkin}));
+room.add(giCurtain);
+box(1.2,.3,.4,GX,2.35,-Z+.2,0x9ea5aa);
+const giBadge=badge.clone();giBadge.position.set(GX+.45,2.39,-Z+.402);room.add(giBadge);
+box(.06,2.2,.1,GX-.57,1.1,-Z+.27,0x858c91);
+box(.06,2.2,.1,GX+.57,1.1,-Z+.27,0x858c91);
+
+const al={open:0,goal:0,mesh:curtain,map:skin,x:SX,z:-Z+.2,h:2.253};
+const gi={open:0,goal:0,mesh:giCurtain,map:giSkin,x:GX,z:-Z+.27,h:2.2};
+// Garage door: 1700 wide, 2500 deep from the back wall (plan), 2690 from the left wall; 2500 high
+const DX=-X+3.54,DF=-Z+2.45,DT=2.25,DH=.55;
+for(const side of [-.8,.8]){
+  box(.1,2.5,.1,DX+side,1.25,DF,0x5d666d);
+  box(.1,.1,2.5,DX+side,2.3,-Z+1.25,0x5d666d);
+  box(.1,.03,2.5,DX+side,.015,-Z+1.25,0x5d666d);
+}
+box(1.7,.2,.1,DX,2.4,DF,0x5d666d);
+const panelSkin=tex(512,192,g=>{
+  g.fillStyle='#eceeec';g.fillRect(0,0,512,192);
+  g.strokeStyle='#b4b9bb';g.lineWidth=5;
+  for(let x=14;x<500;x+=124){g.strokeRect(x,30,112,132)}
+  g.fillStyle='#71777a';g.fillRect(0,186,512,6);
+});
+const panels=[0,1,2,3].map(()=>{
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(1.5,DH),new THREE.MeshLambertMaterial({map:panelSkin,side:THREE.DoubleSide}));
+  room.add(m);return m;
+});
+const gar={open:0,goal:0,panels};
+// Point at distance c along the track: straight up, then back under the top
+const track=c=>c<DT?[c,DF]:[DT,DF-(c-DT)];
+// AL 55 shutter: 1200 wide, 1500 high, top at 2500 (bottom at 1000), right end of the back wall
+const RX=X-.7;
+const al55Skin=tex(655,760,g=>{
+  g.fillStyle='#e8e9e8';g.fillRect(0,0,655,760);
+  for(let y=0;y<726;y+=33){
+    g.fillStyle='#fbfbfb';g.fillRect(0,y+5,655,10);
+    g.fillStyle='#8d9192';g.fillRect(0,y+30,655,3);
+  }
+  g.fillStyle='#dcdedd';g.fillRect(0,726,655,34);logo(g,360,751,22);
+});
+const curtain55=new THREE.Mesh(new THREE.PlaneGeometry(1.08,1),new THREE.MeshLambertMaterial({map:al55Skin,emissive:0x222222}));
+room.add(curtain55);
+box(1.2,.247,.3,RX,2.377,-Z+.15,0xe4e3de);
+box(.052,1.253,.09,RX-.556,1.627,-Z+.195,0xeeeeec);
+box(.052,1.253,.09,RX+.556,1.627,-Z+.195,0xeeeeec);
+const badge55=badge.clone();badge55.position.set(RX+.45,2.39,-Z+.302);room.add(badge55);
+const al55={open:0,goal:0,mesh:curtain55,map:al55Skin,x:RX,z:-Z+.2,h:1.253,y0:1};
+// Glass swing door in the 1468 entrance, hinged at the right end, opening inward (plan)
+const HX=-X+3.323,BLK=0x17191b,ALU=0xaeb3b6;
+function into(g,w,h,d,x,y,z,c){const m=box(w,h,d,x,y,z,c);g.add(m);return m}
+box(.06,2.1,.1,HX-1.438,1.05,Z,BLK);box(.06,2.1,.1,HX-.03,1.05,Z,BLK);
+box(1.468,.07,.1,HX-.734,2.135,Z,BLK);
+const leaf=new THREE.Group();leaf.position.set(HX-.06,0,Z);room.add(leaf);
+for(const x of [-.035,-1.305]) into(leaf,.07,2.08,.05,x,1.045,0,BLK);
+for(const y of [.045,2.045]) into(leaf,1.34,.08,.05,-.67,y,0,BLK);
+const glass=new THREE.Mesh(new THREE.PlaneGeometry(1.2,1.92),new THREE.MeshLambertMaterial({color:0xaed6e6,transparent:true,opacity:.22,side:THREE.DoubleSide,depthWrite:false}));
+glass.position.set(-.67,1.045,0);leaf.add(glass);
+into(leaf,.035,.22,.07,-1.305,1.05,0,0x33373a);
+into(leaf,.1,.015,.07,-.54,2.09,-.04,ALU);
+// Operator on the header with a two-link arm, as in the photo
+box(.5,.13,.11,HX-.34,2.2,Z-.1,ALU);
+const links=[0,1].map(()=>box(1,.025,.045,0,2.28,0,ALU));
+const joints=[0,1,2].map(()=>box(.055,.05,.055,0,2.28,0,0x80868a));
+const pin=into(leaf,.025,.19,.025,-.54,2.185,-.05,ALU);
+const door={open:0,goal:0,apply(o){
+  const a=-o*Math.PI/2;leaf.rotation.y=a;
+  const sx=HX-.36,sz=Z-.14;
+  const bx=HX-.06-.54*Math.cos(a)-.05*Math.sin(a),bz=Z+.54*Math.sin(a)-.05*Math.cos(a);
+  const dx=bx-sx,dz=bz-sz,d=Math.hypot(dx,dz),h=Math.sqrt(Math.max(0,.1225-d*d/4));
+  let px=-dz/d,pz=dx/d;if(pz>0){px=-px;pz=-pz}
+  const p=[[sx,sz],[(sx+bx)/2+px*h,(sz+bz)/2+pz*h],[bx,bz]];
+  p.forEach((q,i)=>joints[i].position.set(q[0],2.28,q[1]));
+  links.forEach((m,i)=>{
+    const u=p[i],v=p[i+1];m.position.set((u[0]+v[0])/2,2.28,(u[1]+v[1])/2);
+    m.scale.x=Math.hypot(v[0]-u[0],v[1]-u[1]);m.rotation.y=-Math.atan2(v[1]-u[1],v[0]-u[0]);
+  });
+}};
+// Boom barrier, position from the plan; arm lies toward the back wall
+const BX=X-.416,BZ=-Z+1.373;
+function cyl(r,h,x,y,z,c,g){
+  const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,32),new THREE.MeshLambertMaterial({color:c}));
+  m.position.set(x,y,z);(g||room).add(m);return m;
+}
+box(.36,.08,.42,BX,.04,BZ,0x26282a);
+cyl(.16,.77,BX,.465,BZ,0xb07a3c);
+cyl(.165,.22,BX,.96,BZ,BLK);
+box(.012,.73,.012,BX-.155,.465,BZ-.05,0xf27aa0);
+box(.012,.73,.012,BX-.155,.465,BZ+.06,0xf4f4f4);
+box(.015,.07,.16,BX-.162,1,BZ,0x6b1f22);
+const bm=badge.clone();bm.rotation.y=-Math.PI/2;bm.position.set(BX-.172,.7,BZ);room.add(bm);
+const arm=new THREE.Group();arm.position.set(X-.63,.93,BZ);room.add(arm);
+[[.035,.22,-.09,BLK],[.055,.38,-.38,0xf5a800],[.052,.34,-.74,0xf0f0ee],[.058,.03,-.92,0xf5a800]].forEach(([r,l,z,c])=>{cyl(r,l,0,0,z,c,arm).rotation.x=H});
+cyl(.03,.1,X-.59,.93,BZ,BLK).rotation.z=H;
+const boom={open:0,goal:0,apply(o){arm.rotation.x=o*H*.96}};
+let last=0,busy=false;
+function setCurtain(s){
+  if(s.apply){s.apply(s.open);return}
+  if(s.panels){
+    s.panels.forEach((m,i)=>{
+      const c=i*DH+s.open*2.2,a=track(c),b=track(c+DH);
+      m.position.set(DX,(a[0]+b[0])/2,(a[1]+b[1])/2);
+      m.rotation.x=Math.atan2(b[1]-a[1],b[0]-a[0]);
+    });
+    return;
+  }
+  const k=1-s.open*.95;
+  s.map.repeat.y=k;s.mesh.scale.y=s.h*k;s.mesh.position.set(s.x,(s.y0||0)+s.h*(1-k/2),s.z);
+}
+function step(t){
+  const d=Math.min(.05,(t-last)/1000)/4;last=t;busy=false;
+  for(const s of [al,gi,gar,al55,door,boom]){
+    s.open=s.goal>s.open?Math.min(s.goal,s.open+d):Math.max(s.goal,s.open-d);
+    setCurtain(s);if(s.open!==s.goal)busy=true;
+  }
+  draw();if(busy)requestAnimationFrame(step);
+}
+function move(s,g){s.goal=g;if(!busy){busy=true;last=performance.now();requestAnimationFrame(step)}}
+const nav=document.createElement('nav');document.body.appendChild(nav);
+function button(name,fn){const b=document.createElement('button');b.textContent=name;b.onclick=fn;nav.appendChild(b);return b}
+for(const [name,s] of [['AL 77',al],['GI',gi],['Garage',gar],['AL 55',al55],['Glass door',door],['Boom barrier',boom]]){
+  const b=button('Open '+name,()=>{const g=s.goal?0:1;b.textContent=(g?'Close ':'Open ')+name;move(s,g)});
+}
+button('Stop',()=>{for(const s of [al,gi,gar,al55,door,boom])s.goal=s.open});
+let near=false;
+const view=button('View shutters',()=>{
+  near=!near;view.textContent=near?'View room':'View shutters';
+  tx=0;tz=near?-Z:0;yaw=near?0:.25;pitch=near?.08:.75;dist=near?6.5:10;draw();
+});
+setCurtain(al);setCurtain(gi);setCurtain(gar);setCurtain(al55);setCurtain(door);setCurtain(boom);
+addEventListener('resize',resize);
+resize();
+</script>
+
+</body></html>
