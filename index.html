@@ -9,11 +9,12 @@
 html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--ink);font:15px system-ui,sans-serif;overflow:hidden}
 canvas{display:block;touch-action:none;cursor:grab}
-p{position:fixed;left:0;right:0;bottom:env(safe-area-inset-bottom,0px);margin:0;padding:12px;text-align:center;pointer-events:none}
+p{position:fixed;right:12px;top:110px;width:min(240px,55%);box-sizing:border-box;margin:0;padding:12px 14px;background:var(--bg);border:1px solid var(--ink);border-radius:10px;box-shadow:0 4px 14px #0004;white-space:pre-line;line-height:1.45;pointer-events:none}
 </style>
-<style>nav{position:fixed;top:env(safe-area-inset-top,0px);left:0;right:0;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:10px}button{font:inherit;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer}</style>
+<style>nav{position:fixed;top:env(safe-area-inset-top,0px);left:0;right:0;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:8px;background:var(--bg);border-bottom:2px solid var(--ink)}button{font:inherit;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer}</style>
 <p id="hint">Inside 5803 × 4575 mm, height 3000 mm. Drag to look around, scroll or pinch to zoom.</p>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
 const scene=new THREE.Scene();
 const camera=new THREE.PerspectiveCamera(50,1,.1,100);
@@ -61,9 +62,13 @@ function draw(){
   camera.lookAt(0,1,0);
   camera.position.x+=tx;camera.position.z+=tz;camera.lookAt(tx,1,tz);
   renderer.render(scene,camera);
+  if(window.dims)window.dims();
 }
 function resize(){
-  const w=document.body.clientWidth,h=document.body.clientHeight;
+  const bar=document.querySelector('nav').offsetHeight;
+  const w=document.body.clientWidth,h=document.body.clientHeight-bar;
+  renderer.domElement.style.marginTop=bar+'px';
+  document.getElementById('hint').style.top=bar+12+'px';
   renderer.setSize(w,h);camera.aspect=w/h;
   camera.fov=w<h?2*Math.atan(Math.tan(25*Math.PI/180)/camera.aspect*.9)*180/Math.PI:50;
   camera.updateProjectionMatrix();draw();
@@ -86,7 +91,7 @@ el.onpointermove=e=>{
 };
 el.addEventListener('wheel',e=>{e.preventDefault();dist=clamp(dist+e.deltaY*.01,3,20);draw()},{passive:false});
 // AL 77 shutter: 1200 wide (plan), 2500 high, 100 from the left wall
-const SX=-X+.7;
+const SX=X-.7;
 function tex(w,h,paint){
   const c=document.createElement('canvas');c.width=w;c.height=h;paint(c.getContext('2d'));
   const t=new THREE.CanvasTexture(c);t.anisotropy=8;return t;
@@ -113,8 +118,8 @@ const skin=tex(655,1366,g=>{
 const curtain=new THREE.Mesh(new THREE.PlaneGeometry(1.08,1),new THREE.MeshLambertMaterial({map:skin,emissive:0x222222}));
 room.add(curtain);
 box(1.2,.247,.3,SX,2.377,-Z+.15,0xe4e3de);
-box(.052,2.253,.09,SX-.556,1.127,-Z+.195,0xeeeeec);
-box(.052,2.253,.09,SX+.556,1.127,-Z+.195,0xeeeeec);
+box(.052,2.253,.09,SX-.556,1.127,-Z+.045,0xeeeeec);
+box(.052,2.253,.09,SX+.556,1.127,-Z+.045,0xeeeeec);
 const badge=new THREE.Mesh(new THREE.PlaneGeometry(.16,.04),new THREE.MeshBasicMaterial({transparent:true,map:tex(256,64,g=>logo(g,128,46,44))}));
 badge.position.set(SX+.45,2.39,-Z+.302);room.add(badge);
 
@@ -134,34 +139,36 @@ const giCurtain=new THREE.Mesh(new THREE.PlaneGeometry(1.08,1),new THREE.MeshLam
 room.add(giCurtain);
 box(1.2,.3,.4,GX,2.35,-Z+.2,0x9ea5aa);
 const giBadge=badge.clone();giBadge.position.set(GX+.45,2.39,-Z+.402);room.add(giBadge);
-box(.06,2.2,.1,GX-.57,1.1,-Z+.27,0x858c91);
-box(.06,2.2,.1,GX+.57,1.1,-Z+.27,0x858c91);
+box(.06,2.2,.1,GX-.57,1.1,-Z+.05,0x858c91);
+box(.06,2.2,.1,GX+.57,1.1,-Z+.05,0x858c91);
 
-const al={open:0,goal:0,mesh:curtain,map:skin,x:SX,z:-Z+.2,h:2.253};
-const gi={open:0,goal:0,mesh:giCurtain,map:giSkin,x:GX,z:-Z+.27,h:2.2};
+const al={open:0,goal:0,mesh:curtain,map:skin,x:SX,z:-Z+.05,h:2.253};
+const gi={open:0,goal:0,mesh:giCurtain,map:giSkin,x:GX,z:-Z+.06,h:2.2};
 // Garage door: 1700 wide, 2500 deep from the back wall (plan), 2690 from the left wall; 2500 high
-const DX=-X+3.54,DF=-Z+2.45,DT=2.25,DH=.55;
+const DX=-X+3.54,DF=-Z+2.45,DT=2.05,DH=.5;
 for(const side of [-.8,.8]){
   box(.1,2.5,.1,DX+side,1.25,DF,0x5d666d);
   box(.1,.1,2.5,DX+side,2.3,-Z+1.25,0x5d666d);
   box(.1,.03,2.5,DX+side,.015,-Z+1.25,0x5d666d);
 }
-box(1.7,.2,.1,DX,2.4,DF,0x5d666d);
-const panelSkin=tex(512,192,g=>{
-  g.fillStyle='#eceeec';g.fillRect(0,0,512,192);
-  g.strokeStyle='#b4b9bb';g.lineWidth=5;
-  for(let x=14;x<500;x+=124){g.strokeRect(x,30,112,132)}
-  g.fillStyle='#71777a';g.fillRect(0,186,512,6);
-});
-const panels=[0,1,2,3].map(()=>{
-  const m=new THREE.Mesh(new THREE.PlaneGeometry(1.5,DH),new THREE.MeshLambertMaterial({map:panelSkin,side:THREE.DoubleSide}));
+box(1.7,.5,.1,DX,2.25,DF,0x5d666d);
+// Four 500-high panels, listed bottom to top: silver, grey, white, golden oak
+const panels=['#8b8d90','#2b3034','#e8e9e5','#96682f'].map((col,i)=>{
+  const skin=tex(768,256,g=>{
+    g.fillStyle=col;g.fillRect(0,0,768,256);
+    if(i===3)for(let y=3;y<250;y+=5){g.fillStyle=y%3?'#7a5122':'#b08344';for(let x=(y*37)%90;x<768;x+=130)g.fillRect(x,y,90,2)}
+    g.fillStyle='rgba(0,0,0,.25)';g.fillRect(0,126,768,4);
+    g.fillStyle='#111';g.fillRect(0,249,768,7);
+    if(i===0){g.font='bold 30px Arial';g.textAlign='center';g.fillStyle='#14527a';g.fillText('AUTOZON',384,220)}
+  });
+  const m=new THREE.Mesh(new THREE.BoxGeometry(1.5,DH-.004,.04),new THREE.MeshLambertMaterial({map:skin}));
   room.add(m);return m;
 });
 const gar={open:0,goal:0,panels};
 // Point at distance c along the track: straight up, then back under the top
 const track=c=>c<DT?[c,DF]:[DT,DF-(c-DT)];
 // AL 55 shutter: 1200 wide, 1500 high, top at 2500 (bottom at 1000), right end of the back wall
-const RX=X-.7;
+const RX=-X+.7;
 const al55Skin=tex(655,760,g=>{
   g.fillStyle='#e8e9e8';g.fillRect(0,0,655,760);
   for(let y=0;y<726;y+=33){
@@ -173,10 +180,10 @@ const al55Skin=tex(655,760,g=>{
 const curtain55=new THREE.Mesh(new THREE.PlaneGeometry(1.08,1),new THREE.MeshLambertMaterial({map:al55Skin,emissive:0x222222}));
 room.add(curtain55);
 box(1.2,.247,.3,RX,2.377,-Z+.15,0xe4e3de);
-box(.052,1.253,.09,RX-.556,1.627,-Z+.195,0xeeeeec);
-box(.052,1.253,.09,RX+.556,1.627,-Z+.195,0xeeeeec);
+box(.052,1.253,.09,RX-.556,1.627,-Z+.045,0xeeeeec);
+box(.052,1.253,.09,RX+.556,1.627,-Z+.045,0xeeeeec);
 const badge55=badge.clone();badge55.position.set(RX+.45,2.39,-Z+.302);room.add(badge55);
-const al55={open:0,goal:0,mesh:curtain55,map:al55Skin,x:RX,z:-Z+.2,h:1.253,y0:1};
+const al55={open:0,goal:0,mesh:curtain55,map:al55Skin,x:RX,z:-Z+.05,h:1.253,y0:1};
 // Glass swing door in the 1468 entrance, hinged at the right end, opening inward (plan)
 const HX=-X+3.323,BLK=0x17191b,ALU=0xaeb3b6;
 function into(g,w,h,d,x,y,z,c){const m=box(w,h,d,x,y,z,c);g.add(m);return m}
@@ -224,12 +231,41 @@ const arm=new THREE.Group();arm.position.set(X-.63,.93,BZ);room.add(arm);
 [[.035,.22,-.09,BLK],[.055,.38,-.38,0xf5a800],[.052,.34,-.74,0xf0f0ee],[.058,.03,-.92,0xf5a800]].forEach(([r,l,z,c])=>{cyl(r,l,0,0,z,c,arm).rotation.x=H});
 cyl(.03,.1,X-.59,.93,BZ,BLK).rotation.z=H;
 const boom={open:0,goal:0,apply(o){arm.rotation.x=o*H*.96}};
+// Demo sliding and swing gate kit: 1500 long (plan), 1800 high, faces into the room
+const KX=X-.42,KZ=-Z+2.66,GREY=0x8d9396,STEEL=0xb9bfc2;
+const k0=room.children.length,GKX=X-1.24;
+const kit=new THREE.Group();kit.position.set(KX,0,KZ+.75);room.add(kit);
+for(const z of [KZ-.78,KZ+.78]) box(.07,1.8,.05,KX+.03,.9,z,GREY);
+[['LITE','AZSW107B - 4M, 400 KG',1.53],['LINK','AZSW110A - 3M, 300 KG',.93],['ECO','AZSW108A - 400 KG | AZSW108B - 800 KG',.33]].forEach(([tag,model,y],i)=>{
+  into(kit,.06,.54,1.5,0,y,-.75,GREY);
+  const face=new THREE.Mesh(new THREE.PlaneGeometry(1.42,.47),new THREE.MeshLambertMaterial({emissive:0x222222,map:tex(1000,330,g=>{
+    const r=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};
+    const t=(s,x,y,f,c)=>{g.font='bold '+f+'px Arial';g.textAlign='center';g.fillStyle=c||'#17191b';g.fillText(s,x,y)};
+    r(0,0,1000,330,'#e6e7e6');r(25,35,90,40,'#222');t(tag,70,65,30,'#fff');
+    t('SWING GATE OPERATOR',500,68,44);t('24V DC',935,64,24);
+    if(i===0){r(340,115,180,105,'#1c1e20');r(340,190,180,30,'#f8f8f8');r(520,180,110,16,'#999');r(620,135,70,16,'#999');r(675,135,16,80,'#999')}
+    if(i===1){r(220,140,580,55,'#a4a9ac');r(220,150,580,12,'#d9dcde');r(400,135,60,65,'#777c80')}
+    if(i===2)for(const x of [440,505]){r(x,100,50,140,'#a4a9ac');r(x+12,110,26,45,'#1c1e20')}
+    t(model,500,275,32);t('www.autozonind.com',500,310,20);
+  })}));
+  face.rotation.y=-H;face.position.set(-.032,y,-.75);kit.add(face);
+});
+// LINK: linear actuator. LITE: motor on the post with its arm. ECO: standing unit
+cyl(.04,.6,-.08,.7,-.33,GREY,kit).rotation.x=H;
+cyl(.025,.35,-.08,.7,-.75,STEEL,kit).rotation.x=H;
+box(.2,.14,.24,KX-.07,1.45,KZ+.9,0x1c1e20);box(.22,.04,.26,KX-.07,1.54,KZ+.9,STEEL);
+into(kit,.025,.03,.55,-.07,1.3,-.2,STEEL);
+box(.1,.46,.14,KX-.1,.23,KZ-.64,STEEL);box(.012,.14,.08,KX-.156,.34,KZ-.64,0x1c1e20);
+const gate={open:0,goal:0,apply(o){kit.rotation.y=o*H/2}};
+// Turn the whole kit to stand against the entrance wall, right of the door, facing in
+const stand=new THREE.Group();room.children.slice(k0).forEach(m=>stand.add(m));
+stand.rotation.y=-H;stand.position.set(GKX+KZ,0,Z-.07-KX);room.add(stand);
 let last=0,busy=false;
 function setCurtain(s){
   if(s.apply){s.apply(s.open);return}
   if(s.panels){
     s.panels.forEach((m,i)=>{
-      const c=i*DH+s.open*2.2,a=track(c),b=track(c+DH);
+      const c=i*DH+s.open*2,a=track(c),b=track(c+DH);
       m.position.set(DX,(a[0]+b[0])/2,(a[1]+b[1])/2);
       m.rotation.x=Math.atan2(b[1]-a[1],b[0]-a[0]);
     });
@@ -240,7 +276,7 @@ function setCurtain(s){
 }
 function step(t){
   const d=Math.min(.05,(t-last)/1000)/4;last=t;busy=false;
-  for(const s of [al,gi,gar,al55,door,boom]){
+  for(const s of [al,gi,gar,al55,door,boom,gate]){
     s.open=s.goal>s.open?Math.min(s.goal,s.open+d):Math.max(s.goal,s.open-d);
     setCurtain(s);if(s.open!==s.goal)busy=true;
   }
@@ -249,16 +285,224 @@ function step(t){
 function move(s,g){s.goal=g;if(!busy){busy=true;last=performance.now();requestAnimationFrame(step)}}
 const nav=document.createElement('nav');document.body.appendChild(nav);
 function button(name,fn){const b=document.createElement('button');b.textContent=name;b.onclick=fn;nav.appendChild(b);return b}
-for(const [name,s] of [['AL 77',al],['GI',gi],['Garage',gar],['AL 55',al55],['Glass door',door],['Boom barrier',boom]]){
+for(const [name,s] of [['AL 77',al],['GI',gi],['Garage',gar],['AL 55',al55],['Glass door',door],['Boom barrier',boom],['Gate kit',gate]]){
   const b=button('Open '+name,()=>{const g=s.goal?0:1;b.textContent=(g?'Close ':'Open ')+name;move(s,g)});
 }
-button('Stop',()=>{for(const s of [al,gi,gar,al55,door,boom])s.goal=s.open});
+button('Stop',()=>{for(const s of [al,gi,gar,al55,door,boom,gate])s.goal=s.open});
 let near=false;
 const view=button('View shutters',()=>{
   near=!near;view.textContent=near?'View room':'View shutters';
   tx=0;tz=near?-Z:0;yaw=near?0:.25;pitch=near?.08:.75;dist=near?6.5:10;draw();
 });
+// Display area on the left wall (400 deep in the plan), styled from the photo
+const L0=-Z+.35,LEN=Z-L0,PW=LEN/3;
+box(.4,.72,LEN,-X+.2,.36,L0+LEN/2,0xf1ece0);
+box(.43,.05,LEN,-X+.215,.745,L0+LEN/2,0x1d3f8f);
+for(let i=0;i<8;i++){
+  const z=L0+LEN*(i+.5)/8;
+  box(.012,.16,.025,-X+.405,.5,z+(i%2?.2:-.2),0x55585a);
+  box(.006,.7,.008,-X+.402,.37,L0+LEN*i/8,0x8a867c);
+}
+function board(n,paint){
+  const t=tex(600,766,g=>{
+    g.fillStyle='#1d3f8f';g.fillRect(0,0,600,766);
+    // Every item is a solid object standing off the board; small details stand out further
+    const zc=Z-PW*(n+.5),k=(PW-.08)/600,q=1.7/766;
+    const at=(x,y,d)=>new THREE.Vector3(-X+.02+d,2.5-y*q,zc+(PW-.08)/2-x*k);
+    const add=(geo,c)=>{const m=new THREE.Mesh(geo,new THREE.MeshPhongMaterial({color:c||'#c5cacd',shininess:70,specular:0x555555}));room.add(m);return m};
+    const r=(x,y,w,h,c)=>{
+      const a=w*h,d=a>6000?.05:a>1000?.066:.082;
+      add(new THREE.BoxGeometry(d,h*q,w*k),c).position.copy(at(x+w/2,y+h/2,d/2));
+    };
+    const o=(x,y,s,c)=>{
+      const d=s>=30?.045:s>=18?.05:s>=10?.072:.085;
+      const m=add(new THREE.CylinderGeometry(s*k,s*k,d,28),c);m.rotation.z=H;m.position.copy(at(x,y,d/2));
+    };
+    const l=(a,b,c)=>{
+      const p=at(a[0],a[1],.06),e=at(b[0],b[1],.06);
+      add(new THREE.TubeGeometry(c?new THREE.QuadraticBezierCurve3(p,at(c[0],c[1],.06),e):new THREE.LineCurve3(p,e),24,.016,10),'#c5cacd');
+    };
+    const tag=(x,y,s,w)=>{r(x-w/2,y,w,18,'#fff');g.fillStyle='#111';g.font='bold 12px Arial';g.textAlign='center';g.fillText(s,x,y+13)};
+    paint(g,r,o,tag,l);
+  });
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(PW-.08,1.7),new THREE.MeshLambertMaterial({map:t,emissive:0x1a1a1a,emissiveMap:t}));
+  m.rotation.y=H;m.position.set(-X+.02,1.65,Z-PW*(n+.5));room.add(m);
+}
+board(0,(g,r,o,tag)=>{
+  for(let i=0;i<6;i++){r(40+i*92,60,34,52,'#15171a');tag(57+i*92,122,'REMOTE',62)}
+  o(150,220,48);o(150,220,18,'#555');
+  for(const y of [300,500]){r(230,y,120,150,'#15171a');r(250,y+20,70,40,'#3f8f8a');o(320,y+115,17,'#d32f2f');r(350,y+25,110,100,'#25282b');r(455,y+15,70,26);r(455,y+95,70,26)}
+  r(40,300,90,120,'#eee');o(65,500,26,'#eee');o(130,500,26,'#d32f2f');r(40,620,110,110,'#eee');
+});
+board(1,(g,r,o,tag,l)=>{
+  for(let j=0;j<2;j++)for(let i=0;i<7;i++){const x=50+i*82;r(x-14,50+j*80,28,34);o(x,86+j*80,17);tag(x,108+j*80,'HINGE',54)}
+  r(40,230,70,70,'#111');r(200,235,75,65);r(340,255,110,14);r(440,235,30,60);
+  r(40,350,520,34);r(40,340,30,54);r(530,340,30,54);
+  l([400,500],[410,465]);l([410,465],[520,430]);l([520,430],[550,540]);l([550,540],[400,500]);
+  r(40,540,520,18);
+  tag(230,505,'TRACKLESS BI-FOLDING GATE HARDWARE',380);tag(260,610,'TELESCOPIC KIT HARDWARES',260);
+});
+board(2,(g,r,o,tag,l)=>{
+  l([30,330],[370,30],[40,40]);
+  for(let i=0;i<4;i++){r(110+i*75,120,22,150);r(119+i*75,120,4,150,'#6f777c')}
+  for(let j=0;j<3;j++)for(let i=0;i<4;i++){const x=65+i*105,y=375+j*80,s=18+i*6;o(x,y,s);o(x,y,6,'#5b6368');if(!j)r(x-s-12,y+s-5,s*2+24,10);tag(x,y+40,'ROLLER',60)}
+  for(let j=0;j<3;j++){r(490,70+j*130,75,60);o(525,100+j*130,14,'#555')}
+  o(490,520,38);o(560,520,38);r(480,480,90,16);
+  for(const y of [620,665,710]){r(30,y,540,16,y<630?'#111':'#c5cacd');for(let x=30;x<570;x+=14)r(x,y-7,7,8,y<630?'#111':'#c5cacd')}
+});
+const side=new THREE.DirectionalLight(0xffffff,.22);side.position.set(3,4,2);scene.add(side);
+button('View display',()=>{
+  near=false;view.textContent='View shutters';tx=-X;tz=.2;yaw=H;pitch=.3;dist=4;draw();
+});
+button('Full room',()=>{near=false;view.textContent='View shutters';tx=tz=0;yaw=.25;pitch=.75;dist=10;draw()});
+button('View gate kit',()=>{
+  near=false;view.textContent='View shutters';tx=GKX;tz=Z;yaw=2*H;pitch=.2;dist=3.2;draw();
+});
+setCurtain(gate);
 setCurtain(al);setCurtain(gi);setCurtain(gar);setCurtain(al55);setCurtain(door);setCurtain(boom);
+// Hover or tap a product: arrowed dimension lines and a details card
+const items=[
+ ['AL 77 shutter',[X-1.3,X-.1,0,2.5,-Z,-Z+.3],'Aluminium roller shutter with window slots, perforated and solid slats.'],
+ ['GI shutter',[GX-.6,GX+.6,0,2.5,-Z,-Z+.4],'Galvanised iron roller shutter, plain slats.'],
+ ['AL 55 shutter',[-X+.1,-X+1.3,1,2.5,-Z,-Z+.3],'Aluminium roller shutter with narrow slats.'],
+ ['Garage door',[DX-.85,DX+.85,0,2.5,-Z,-Z+2.5],'Sectional door in Golden Oak, RAL 9016, RAL 7016 and RAL 7001 panels.'],
+ ['Glass swing door',[HX-1.468,HX,0,2.1,Z-.05,Z+.05],'Black frame glass door with swing operator.'],
+ ['Boom barrier',[X-.66,X-.236,0,1.07,-Z+.44,-Z+1.58],'Barrier with lifting arm.'],
+ ['Gate kit',[GKX-.75,GKX+.75,0,1.8,Z-.24,Z],'Demo sliding and swing gate: LITE AZSW107B (4 m, 400 kg), LINK AZSW110A (3 m, 300 kg), ECO AZSW108A / 108B (400 / 800 kg).'],
+ ['Display board and rack',[-X,-X+.43,0,2.5,L0,Z],'Cabinets, blue counter and three hardware boards.']
+];
+const NS='http://www.w3.org/2000/svg';
+const svg=document.createElementNS(NS,'svg');svg.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none';document.body.appendChild(svg);
+const info=document.getElementById('hint'),help='Hover or tap a product to see its measurements. Drag to look around.';
+info.textContent=help;
+let picked=null,downAt=null;
+const ray=new THREE.Raycaster(),hit=new THREE.Vector3();
+function pick(e){
+  const r=el.getBoundingClientRect();
+  ray.setFromCamera({x:(e.clientX-r.left)/r.width*2-1,y:1-(e.clientY-r.top)/r.height*2},camera);
+  let best=null,bd=1e9;
+  for(const it of items){
+    const b=it[1],bx=new THREE.Box3(new THREE.Vector3(b[0],b[2],b[4]),new THREE.Vector3(b[1],b[3],b[5]));
+    if(ray.ray.intersectBox(bx,hit)){const d=hit.distanceTo(camera.position);if(d<bd){bd=d;best=it}}
+  }
+  if(best===picked)return;
+  picked=best;
+  if(!best){info.textContent=help;window.dims();return}
+  const b=best[1],mm=v=>Math.round(v*1000),along=best[0].startsWith('Display');
+  info.innerHTML='<b style="display:block;background:#ffd400;color:#111;padding:4px 8px;border-radius:6px;font-size:17px">'+best[0]+'</b>Total width: '+mm(along?b[5]-b[4]:b[1]-b[0])+' mm\nTotal height: '+mm(b[3]-b[2])+' mm\n\n'+best[2];
+  window.dims();
+}
+window.dims=()=>{
+  svg.innerHTML='<defs><marker id="r" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#d11"/></marker><marker id="b" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0a58ca"/></marker></defs>';
+  if(!picked)return;
+  const [x0,x1,y0,y1,z0,z1]=picked[1],r=el.getBoundingClientRect();
+  const to=p=>{const v=new THREE.Vector3(...p).project(camera);return [(v.x+1)/2*r.width+r.left,(1-v.y)/2*r.height+r.top]};
+  const line=(a,b,red)=>{
+    const len=Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);if(len<.005)return;
+    const p=to(a),q=to(b),c=red?'#d11':'#0a58ca',id=red?'r':'b';
+    svg.insertAdjacentHTML('beforeend',`<line x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}" stroke="${c}" stroke-width="1.8" marker-start="url(#${id})" marker-end="url(#${id})"/><text x="${(p[0]+q[0])/2}" y="${(p[1]+q[1])/2-4}" text-anchor="middle" font-size="13" font-weight="bold" fill="${c}" stroke="#fff" stroke-width="4" paint-order="stroke">${Math.round(len*1000)}</text>`);
+  };
+  line([x0,y1+.1,z1],[x1,y1+.1,z1],true);
+  line([x0-.08,y0,z1],[x0-.08,y1,z1],true);
+  line([x1,y1+.1,z0],[x1,y1+.1,z1],true);
+  line([-X,y0+.05,z1],[x0,y0+.05,z1]);
+  line([x1,y0+.05,z1],[X,y0+.05,z1]);
+  line([x1,.02,-Z],[x1,.02,z0]);
+  line([x0+.15,0,z1],[x0+.15,y0,z1]);
+};
+el.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'&&!pts.size)pick(e)});
+el.addEventListener('pointerdown',e=>downAt=[e.clientX,e.clientY]);
+el.addEventListener('pointerup',e=>{if(downAt&&Math.hypot(e.clientX-downAt[0],e.clientY-downAt[1])<6)pick(e)});
+// PDF: floor plan plus an inside elevation of each wall, all sizes in mm
+function makePDF(){
+  const doc=new window.jspdf.jsPDF({orientation:'landscape',unit:'mm',format:'a4'});
+  const RED=[200,20,20],BLUE=[10,80,190];
+  const rect=(x,y,w,h,f)=>{if(f){doc.setFillColor(f);doc.rect(x,y,w,h,'FD')}else doc.rect(x,y,w,h)};
+  const text=(s,x,y,size,c,o)=>{doc.setFontSize(size||8);doc.setTextColor(...(c||[0,0,0]));doc.text(String(s),x,y,o||{align:'center'})};
+  function dim(x1,y1,x2,y2,m,c){
+    if(m<.005)return;
+    const a=Math.atan2(y2-y1,x2-x1),len=Math.hypot(x2-x1,y2-y1),vert=Math.abs(x2-x1)<.01;
+    doc.setDrawColor(...c);doc.setFillColor(...c);doc.setLineWidth(.2);doc.line(x1,y1,x2,y2);
+    for(const [x,y,t] of [[x1,y1,a],[x2,y2,a+Math.PI]])
+      doc.triangle(x,y,x+1.6*Math.cos(t+.35),y+1.6*Math.sin(t+.35),x+1.6*Math.cos(t-.35),y+1.6*Math.sin(t-.35),'F');
+    const v=Math.round(m*1000);
+    if(vert)text(v,(x1+x2)/2-1,(y1+y2)/2,7,c,{angle:90,align:'center'});
+    else text(v,(x1+x2)/2,y1+(len<9?3.5:-1),7,c);
+    doc.setDrawColor(0);
+  }
+  const head=(t)=>{text(t,148,14,15);text('All dimensions in mm. Some heights, depths and positions are estimated: verify on site before fabrication.',148,202,8)};
+
+  // Page 1: floor plan (back wall at the top)
+  head('Floor plan');
+  let s=32,ox=55,oy=30;const W2=2*X,D2=2*Z;
+  doc.setLineWidth(.6);rect(ox,oy,W2*s,D2*s);doc.setLineWidth(.2);
+  items.forEach(([name,b])=>{
+    const x=ox+(b[0]+X)*s,y=oy+(b[4]+Z)*s,w=(b[1]-b[0])*s,h=(b[5]-b[4])*s;
+    rect(x,y,w,h);
+    if(h>w*1.5){text(name,x+w/2+1,y+h/2,7,null,{angle:90,align:'center'});dim(x-2,y,x-2,y+h,b[5]-b[4],RED)}
+    else{text(name,x+w/2,y+h/2+1,7);dim(x,y+h+3,x+w,y+h+3,b[1]-b[0],RED)}
+  });
+  dim(ox,oy-6,ox+W2*s,oy-6,W2,BLUE);dim(ox-10,oy,ox-10,oy+D2*s,D2,BLUE);
+  let px=ox;for(const l of [1.855,1.468,2.48]){dim(px,oy+D2*s+9,px+l*s,oy+D2*s+9,l,BLUE);px+=l*s}
+
+  // Simple 2D drawing of one product inside its outline
+  function draw2d(i,x,y,w,h,s){
+    doc.setLineWidth(.15);
+    if(i<3){
+      const box=(i===1?.3:.247)*s;
+      rect(x,y,w,box,'#e4e3de');text('AUTOZON',x+w-7,y+box/2+1,5);
+      rect(x,y+box,w,h-box);
+      for(let v=y+box+2;v<y+h;v+=i===2?2.2:3)doc.line(x+2,v,x+w-2,v);
+      doc.line(x+2,y+box,x+2,y+h);doc.line(x+w-2,y+box,x+w-2,y+h);
+    }else if(i===3){
+      rect(x,y,w,h);
+      ['#96682f','#e8e9e5','#2b3034','#8b8d90'].forEach((c,k)=>rect(x+.1*s,y+h-(2-.5*k)*s,1.5*s,.5*s,c));
+      dim(x+w-.25*s,y+h-2*s,x+w-.25*s,y+h-1.5*s,.5,RED);
+    }else if(i===4){
+      rect(x,y,w,h);rect(x+3,y+3,w-6,h-6,'#dcecf2');rect(x+1,y+1,.5*s,.13*s,'#aeb3b6');
+    }else if(i===5){
+      const cx=x+(1.373+0-.44)*s,base=y+h;
+      rect(cx-.16*s,base-.85*s,.32*s,.85*s,'#b07a3c');rect(cx-.165*s,base-1.07*s,.33*s,.22*s,'#222222');
+      rect(x,base-.96*s,cx-.16*s-x,.06*s,'#f5a800');
+    }else if(i===6){
+      ['LITE','LINK','ECO'].forEach((t,k)=>{const v=y+h-(1.8-.6*k)*s;rect(x,v,w,.54*s,'#eeeeee');text(t+' - SWING GATE OPERATOR',x+w/2,v+.29*s,7)});
+    }else{
+      rect(x,y+h-.72*s,w,.72*s,'#f1ece0');for(let k=1;k<8;k++)doc.line(x+w*k/8,y+h-.72*s,x+w*k/8,y+h);
+      rect(x,y+h-.77*s,w,.05*s,'#1d3f8f');
+      ['Controllers','Hinges and gate hardware','Rails and rollers'].forEach((t,k)=>{rect(x+w*k/3+1,y,w/3-2,1.7*s,'#1d3f8f');text(t,x+w*(k+.5)/3,y+.85*s,8,[255,255,255])});
+    }
+  }
+
+  // Elevations: u is the distance from the left end as seen from inside
+  [['Back wall',2*X,[2,1,3,0],b=>[b[0]+X,b[1]+X]],
+   ['Left wall (display)',2*Z,[7],b=>[Z-b[5],Z-b[4]]],
+   ['Right wall',2*Z,[5],b=>[b[4]+Z,b[5]+Z]],
+   ['Entrance wall',2*X,[4,6],b=>[X-b[1],X-b[0]]]
+  ].forEach(([title,len,list,map])=>{
+    doc.addPage();head(title);
+    const s=40,ox=(297-len*s)/2,fy=160;
+    doc.setLineWidth(.6);rect(ox,fy-T*s,len*s,T*s);doc.setLineWidth(.2);
+    const stops=[0,len];
+    list.forEach(i=>{
+      const [name,b]=items[i],[u0,u1]=map(b),x=ox+u0*s,w=(u1-u0)*s,y=fy-b[3]*s,h=(b[3]-b[2])*s;
+      draw2d(i,x,y,w,h,s);stops.push(u0,u1);
+      text(name,x+w/2,y-6,8);
+      dim(x,y-2,x+w,y-2,u1-u0,RED);dim(x+5,y,x+5,y+h,b[3]-b[2],RED);
+      if(b[2]>0)dim(x+w/2,y+h,x+w/2,fy,b[2],BLUE);
+    });
+    stops.sort((a,b)=>a-b);
+    for(let k=1;k<stops.length;k++)dim(ox+stops[k-1]*s,fy+9,ox+stops[k]*s,fy+9,stops[k]-stops[k-1],BLUE);
+    dim(ox,fy+21,ox+len*s,fy+21,len,BLUE);dim(ox-8,fy-T*s,ox-8,fy,T,BLUE);
+  });
+  return doc.output('blob');
+}
+button('Download PDF',async()=>{
+  try{
+    const dl=window.claude?await window.claude.use('downloads'):null;
+    if(!dl){info.textContent='Downloading is not available in this view.';return}
+    await dl.save({filename:'room-drawings.pdf',data:makePDF()});
+  }catch(e){info.textContent='The PDF was not saved. Press Download PDF to try again.'}
+});
 addEventListener('resize',resize);
 resize();
 </script>
